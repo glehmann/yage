@@ -98,7 +98,7 @@ jobs:
             rust: stable
             target: x86_64-apple-darwin
           - build: macos-arm64
-            os: macos-14
+            os: macos-latest
             rust: stable
             target: aarch64-apple-darwin
           - build: windows-amd64
@@ -111,6 +111,9 @@ jobs:
             os: ubuntu-latest
             rust: stable
             target: i686-unknown-linux-gnu
+            # The old glibc of the cross container fails to spawn processes
+            # on ubuntu 26.04, and the host runs 32-bit x86 code natively.
+            native: true
           - build: stable-aarch64
             os: ubuntu-latest
             rust: stable
@@ -142,7 +145,7 @@ jobs:
         toolchain: ${{ matrix.rust }}
 
     - name: Use Cross
-      if: matrix.os == 'ubuntu-latest' && matrix.target != ''
+      if: matrix.os == 'ubuntu-latest' && matrix.target != '' && !matrix.native
       run: |
         # In the past, new releases of 'cross' have broken CI. So for now, we
         # pin it. We also use their pre-compiled binary releases because cross
@@ -162,8 +165,12 @@ jobs:
         echo "TARGET_DIR=./target/${{ matrix.target }}" >> $GITHUB_ENV
 
     - name: Install the target
-      if: matrix.os != 'ubuntu-latest' && matrix.target != ''
+      if: (matrix.os != 'ubuntu-latest' || matrix.native) && matrix.target != ''
       run: rustup target add ${{ matrix.target }}
+
+    - name: Install the 32-bit C toolchain
+      if: matrix.native
+      run: sudo apt-get update && sudo apt-get install -y gcc-multilib
 
     - name: Show command used for Cargo
       run: |
